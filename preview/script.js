@@ -39,16 +39,52 @@ mast.addEventListener('focusout', event => {
 });
 matchMedia('(min-width:831px)').onchange = () => setMenu(false);
 const watched = $$('a[href^="#"]',links).map(link => [link, $(link.hash)]).filter(([,node]) => node);
+const servicesLink = $('#links a');
+const detailPage = !!$('.hero.detail');
 function onScroll() {
   mast.classList.toggle('solid', scrollY > 60);
+  if (detailPage) servicesLink.setAttribute('aria-current','location');
   for (const [link,node] of watched) {
     const box = node.getBoundingClientRect();
-    if (box.top <= 110 && box.bottom > 110) link.setAttribute('aria-current','location');
+    if (box.top <= 110 && box.bottom > 110) {
+      link.setAttribute('aria-current','location');
+      if (detailPage) servicesLink.removeAttribute('aria-current');
+    }
     else link.removeAttribute('aria-current');
   }
 }
 onScroll();
 window.addEventListener('scroll', onScroll, {passive:true});
+// Use translated fragments so links work in a new tab as well.
+const languageLink = $('.lang');
+const equivalent = {tarifs:'pricing',pricing:'tarifs',apropos:'about',about:'apropos'};
+const landmarks = $$('main section[id], footer');
+function syncLanguageLink() {
+  const top = mast.offsetHeight + 16;
+  const here = landmarks.filter(el => el.getBoundingClientRect().top <= top).at(-1);
+  languageLink.hash = !here || here.id === 'accueil' ? '' : equivalent[here.id] || here.id;
+}
+syncLanguageLink();
+window.addEventListener('scroll',syncLanguageLink,{passive:true});
+languageLink.addEventListener('click', () => {
+  if (!languageLink.hash) return;
+  const here = landmarks.find(el => (equivalent[el.id] || el.id) === languageLink.hash.slice(1));
+  if (!here) return;
+  const box = here.getBoundingClientRect();
+  const fraction = Math.max(0,(mast.offsetHeight - box.top)/box.height);
+  try { sessionStorage.setItem('ardence-position',JSON.stringify([languageLink.href,fraction,Date.now()])); } catch {}
+});
+try {
+  const saved = JSON.parse(sessionStorage.getItem('ardence-position'));
+  sessionStorage.removeItem('ardence-position');
+  if (saved && saved[0] === location.href && Date.now()-saved[2]<15000) {
+    const target = document.getElementById(location.hash.slice(1));
+    if (target) window.addEventListener('load', () => {
+      const box = target.getBoundingClientRect();
+      window.scrollBy({top:box.top + box.height*saved[1] - mast.offsetHeight,behavior:'instant'});
+    },{once:true});
+  }
+} catch {}
 function updateTheme(dark) {
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   theme.setAttribute('aria-pressed', String(dark));
@@ -95,6 +131,7 @@ function changePhoto(i) {
   const [src,caption] = photos[current];
   const picture = $('img',viewer);
   picture.alt = caption;
+  picture.onload = () => fadePhoto(picture);
   picture.src = src;
   const count = document.createElement('span');
   count.textContent = (current+1) + ' / ' + photos.length;
@@ -115,15 +152,54 @@ viewer.onkeydown = event => {
   if (event.key === 'ArrowLeft') changePhoto(current-1);
 };
 viewer.onclick = event => { if (event.target.classList.contains('viewer-content')) viewer.close(); };
-let finger;
-viewer.addEventListener('touchstart',event=>{ finger = event.touches.length === 1 ? event.touches[0] : null; }, {passive:true});
-viewer.addEventListener('touchend',event=>{
-  if (!finger) return;
-  const dx = finger.clientX - event.changedTouches[0].clientX;
-  const dy = finger.clientY - event.changedTouches[0].clientY;
-  if (Math.abs(dx)>55 && Math.abs(dx)>Math.abs(dy)*1.4) changePhoto(current+Math.sign(dx));
-  finger=null;
-}, {passive:true});
+function fadePhoto(img) {
+  if (!lessMotion.matches) img.animate([{opacity:.45},{opacity:1}],{duration:240,easing:'ease-out'});
+}
+function swipe(node,move) {
+  let start;
+  node.addEventListener('touchstart', e => {
+    start = e.touches.length === 1 ? e.touches[0] : null;
+  },{passive:true});
+  node.addEventListener('touchcancel', () => { start = null; });
+  node.addEventListener('touchend', e => {
+    if (!start) return;
+    const dx = start.clientX-e.changedTouches[0].clientX;
+    const dy = start.clientY-e.changedTouches[0].clientY;
+    start = null;
+    if (Math.abs(dx)>50 && Math.abs(dx)>Math.abs(dy)*1.5) {
+      if (e.cancelable) e.preventDefault();
+      move(Math.sign(dx));
+    }
+  },{passive:false});
+}
+swipe(viewer,step => changePhoto(current+step));
+$$('.pictures').forEach(grid => {
+  const buttons = $$('[data-album]',grid);
+  const list = albums[buttons[0].dataset.album];
+  swipe(grid,step => {
+    buttons.forEach(button => {
+      const i = wrap(Number(button.dataset.start)+step,list);
+      const [src,caption] = list[i];
+      button.dataset.start = i;
+      button.setAttribute('aria-label',caption);
+      const img = $('img',button);
+      img.onload = () => fadePhoto(img);
+      img.alt = caption;
+      img.src = src;
+    });
+  });
+});
+if (!lessMotion.matches && 'IntersectionObserver' in window) {
+  const reveal = new IntersectionObserver(entries => {
+    for (const entry of entries) if (entry.isIntersecting) {
+      reveal.unobserve(entry.target);
+      if (!lessMotion.matches && entry.boundingClientRect.top > 0)
+        entry.target.animate([{opacity:.45,transform:'translateY(9px)'},{opacity:1,transform:'none'}],
+          {duration:460,easing:'cubic-bezier(.2,.65,.3,1)'});
+    }
+  });
+  $$('.tile-photo,.inset,.duo,.pictures button').forEach(el => reveal.observe(el));
+}
 $$('[data-slide]').forEach(b => b.onclick = () => {
   const portrait = $('.portrait');
   const index = wrap(Number(portrait.dataset.start) + Number(b.dataset.slide), albums.summer);
@@ -152,7 +228,11 @@ function updatePrice() {
   const result = calculate(guests,courses,$('#wine').checked);
   $('[data-add="-1"]').disabled = guests <= 4;
   $('[data-add="1"]').disabled = guests >= 12;
-  $('#sum').textContent = money(result.total);
+  const sum = $('#sum');
+  if (sum.textContent !== money(result.total)) {
+    sum.textContent = money(result.total);
+    if (!lessMotion.matches) sum.animate([{opacity:.55,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:200});
+  }
   $('#subtotal').textContent = guests + ' × ' + money(result.price) + (result.wine ? ' + ' + money(25) : '');
   return result;
 }
