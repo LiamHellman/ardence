@@ -1491,3 +1491,18 @@ textarea:focus-visible {
         transform: scale(0.98);
     }
 }
+
+.footer-preview {
+    display: inline-block;
+    margin-top: 12px;
+    padding: 8px 14px;
+    border: 1px solid rgba(255,255,255,.35);
+    border-radius: 24px;
+    color: rgba(255,255,255,.9);
+    font-size: .75rem;
+    line-height: 1.4;
+}
+.footer-preview:hover, .footer-preview:focus-visible {
+    background: white;
+    color: #0B2027;
+}
