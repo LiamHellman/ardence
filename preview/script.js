@@ -209,3 +209,36 @@ $$('[data-slide]').forEach(b => b.onclick = () => {
   $('img',portrait).alt = caption;
   $('.caption span').textContent = caption;
 });
+
+const inquiry = $('#inquiry');
+const responsePanel = $('#response');
+const bookingDate = $('input[type=date]',inquiry);
+const now = new Date();
+bookingDate.min = [now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
+function showBooking() {
+  responsePanel.hidden = true;
+  inquiry.hidden = false;
+}
+$$('[data-menu]').forEach(link => link.addEventListener('click', () => {
+  showBooking();
+  $('#service').selectedIndex = Number(link.dataset.menu);
+}));
+$('#back-form').onclick = () => {
+  showBooking();
+  inquiry.querySelector('input').focus();
+};
+// Google Forms uses separate date and time components.
+inquiry.addEventListener('formdata', event => {
+  const data = event.formData;
+  for (const [field,parts] of [[bookingDate,['year','month','day']],[$('input[type=time]',inquiry),['hour','minute']]]) {
+    const values = field.value.split(/[-:]/);
+    data.delete(field.name);
+    parts.forEach((part,i) => data.set(field.name+'_'+part,values[i]));
+  }
+});
+inquiry.addEventListener('submit', () => {
+  inquiry.hidden = true;
+  responsePanel.hidden = false;
+  responsePanel.focus({preventScroll:true});
+  responsePanel.scrollIntoView({block:'start'});
+});

@@ -418,3 +418,8 @@ h2,.album h2{font-weight:500;line-height:1.1;text-wrap:balance}
   .menu-rates svg{grid-area:1/2/3/3}
   .menu-rates strong{grid-column:1}
 }
+.contact .fields label{min-width:0}
+.contact .fields input[type=time]{appearance:none}
+#response{scroll-margin-top:24px}
+#response iframe{display:block;width:100%;height:clamp(360px,62vh,620px);border:0;margin-top:18px;background:white}
+#inquiry .button{max-width:100%}
