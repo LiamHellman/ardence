@@ -403,3 +403,18 @@ h2,.album h2{font-weight:500;line-height:1.1;text-wrap:balance}
   .legal{gap:10px;flex-wrap:wrap}
   .legal,.theme{font-size:12px}
 }
+
+.pricing-copy .fine{margin-top:22px}
+.menu-rates{border-top:1px solid #fff6e875}
+.menu-rates a{display:grid;grid-template-columns:1fr auto auto;gap:14px;align-items:center;padding:26px 0;border-bottom:1px solid #fff6e875;color:inherit}
+.menu-rates span{font:500 clamp(28px,2.3vw,44px)/1.12 var(--display)}
+.menu-rates strong{font-size:16px;font-weight:500;white-space:nowrap}
+.menu-rates svg{transition:transform .25s}
+.menu-rates a:hover svg{transform:translate(2px,-2px)}
+.menu-rates a:focus-visible{outline-color:currentColor}
+.contact .booking{text-align:center;line-height:1.35;max-width:100%}
+@media(max-width:1050px){
+  .menu-rates a{grid-template-columns:1fr auto;gap:8px;padding:20px 0}
+  .menu-rates svg{grid-area:1/2/3/3}
+  .menu-rates strong{grid-column:1}
+}
