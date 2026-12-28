@@ -236,9 +236,38 @@ inquiry.addEventListener('formdata', event => {
     parts.forEach((part,i) => data.set(field.name+'_'+part,values[i]));
   }
 });
-inquiry.addEventListener('submit', () => {
-  inquiry.hidden = true;
-  responsePanel.hidden = false;
-  responsePanel.focus({preventScroll:true});
-  responsePanel.scrollIntoView({block:'start'});
+const sendBooking = $('button[type=submit]', inquiry);
+const bookingError = $('#booking-error');
+sendBooking.disabled = false;
+inquiry.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (sendBooking.disabled) return;
+  sendBooking.disabled = true;
+  const label = sendBooking.textContent;
+  sendBooking.textContent = tr('Envoi en cours…','Sending…');
+  bookingError.hidden = true;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 30000);
+  try {
+    // The cross-origin response is opaque. Never claim the reservation is confirmed.
+    await fetch(inquiry.action, {
+      method:'POST', mode:'no-cors', credentials:'omit', referrerPolicy:'no-referrer',
+      body:new URLSearchParams(new FormData(inquiry)), signal:controller.signal
+    });
+    inquiry.reset();
+    inquiry.hidden = true;
+    responsePanel.hidden = false;
+    responsePanel.focus({preventScroll:true});
+    responsePanel.scrollIntoView({block:'start'});
+  } catch {
+    bookingError.textContent = tr(
+      'Envoi non vérifié. Vérifiez votre connexion ou écrivez-nous à infoardence@gmail.com.',
+      'We couldn’t verify your request. Check your connection or email infoardence@gmail.com.'
+    );
+    bookingError.hidden = false;
+  } finally {
+    clearTimeout(timeout);
+    sendBooking.textContent = label;
+    sendBooking.disabled = false;
+  }
 });
